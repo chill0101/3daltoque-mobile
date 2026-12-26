@@ -1,0 +1,10 @@
+{
+  "expo": {
+    "name": "3DAltoque",
+    "slug": "3daltoque-mobile",
+    "scheme": "altoque3d",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic"
+  }
+}
