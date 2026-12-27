@@ -36,7 +36,7 @@ test("PNF-004 paridad autenticada completa con Bearer y Better Auth", async () =
     body: JSON.stringify({
       name: "Mobile PNF004",
       email,
-      password: "ClaveMobileSegura!2026#Altoque",
+      password: `Mob-${crypto.randomUUID()}`,
     }),
   });
   assert.equal(rUp.status, 200, `sign-up falló: ${rUp.status}`);
