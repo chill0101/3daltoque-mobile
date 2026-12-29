@@ -5,8 +5,8 @@ import { tokens } from "./tokens.native";
 
 type Theme = "light" | "dark";
 type Tone = "neutral" | "info" | "success" | "warning" | "danger";
-const ThemeContext = createContext<Theme>("light");
-export function ThemeProvider({ theme = "light", children }: { theme?: Theme; children: React.ReactNode }) {
+const ThemeContext = createContext<Theme>("dark");
+export function ThemeProvider({ theme = "dark", children }: { theme?: Theme; children: React.ReactNode }) {
   return <ThemeContext.Provider value={theme}>{children}</ThemeContext.Provider>;
 }
 function useColors() { return tokens.colors[useContext(ThemeContext)]; }
@@ -46,7 +46,7 @@ export function Money({ amountLabel, currency, pendingLabel = "Importe por confi
 }
 const styles = StyleSheet.create({
   stack: { gap: 8 }, row: { flexDirection: "row", alignItems: "center", gap: 16, minHeight: tokens.size.control },
-  button: { minHeight: tokens.size.control, paddingHorizontal: 20, paddingVertical: 12, borderRadius: tokens.radius.md, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 8 },
+  button: { minHeight: tokens.size.control, paddingHorizontal: 20, paddingVertical: 12, borderRadius: tokens.radius.pill, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 8 },
   label: { fontFamily: tokens.fonts.body, fontSize: tokens.fontSize.body, fontWeight: "700", lineHeight: 23 },
   body: { fontFamily: tokens.fonts.body, fontSize: tokens.fontSize.body, lineHeight: 25 },
   hint: { fontFamily: tokens.fonts.body, fontSize: tokens.fontSize.label, lineHeight: 21 },
