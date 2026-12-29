@@ -25,6 +25,18 @@ export default function App() {
     return { ok: true };
   }
 
+  async function manejarRegistro(name: string, email: string, password: string, condicionesVersionId: string) {
+    const res = await auth.registrar(name, email, password);
+    if (!res.ok) return { ok: false, message: "No se pudo crear la cuenta." };
+    const perf = await apiFetch<{ roles: string[] }>("/identidad/perfil", {
+      method: "POST",
+      idempotencyKey: `reg-${Date.now()}`,
+      body: JSON.stringify({ condiciones_version_id: condicionesVersionId }),
+    });
+    if (perf.ok && perf.data?.roles) setRoles(perf.data.roles);
+    return { ok: true };
+  }
+
   async function manejarLogout() {
     await auth.cerrarSesion();
     setRoles(["cliente"]);
@@ -33,9 +45,9 @@ export default function App() {
   }
 
   return (
-    <ThemeProvider theme="light">
-      <SafeAreaView style={{ flex: 1 }}>
-        <StatusBar style="auto" />
+    <ThemeProvider theme="dark">
+      <SafeAreaView style={{ flex: 1, backgroundColor: "#111111" }}>
+        <StatusBar style="light" />
         <PantallaMobile
           ruta={ruta}
           roles={roles}
@@ -47,6 +59,9 @@ export default function App() {
           onNavegar={setRuta}
           apiFetch={apiFetch}
           onLogin={manejarLogin}
+          onRegister={manejarRegistro}
+          onRequestReset={(email) => auth.solicitarRecuperacion(email)}
+          onResetPassword={(token, pass) => auth.restablecerClave(token, pass)}
           onLogout={manejarLogout}
         />
       </SafeAreaView>

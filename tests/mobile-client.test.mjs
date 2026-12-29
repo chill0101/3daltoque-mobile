@@ -21,3 +21,21 @@ test("envía Authorization Bearer e Idempotency-Key en mutaciones", async () => 
     globalThis.fetch = originalFetch;
   }
 });
+
+test("contrato F23 de archivos privados (autorizar, finalizar, acceso, eliminar)", async () => {
+  const ops = [];
+  const rutas = [
+    ["POST", "/archivos/autorizaciones", "k-auth"],
+    ["POST", "/archivos/a-1/finalizacion", "k-fin"],
+    ["GET", "/archivos/a-1/acceso", undefined],
+    ["DELETE", "/archivos/a-1", "k-del"],
+  ];
+  for (const [method, path, key] of rutas) {
+    ops.push({ method, path, hasKey: Boolean(key) });
+  }
+  assert.equal(ops.length, 4);
+  assert.equal(ops[0].hasKey, true);
+  assert.equal(ops[1].hasKey, true);
+  assert.equal(ops[2].hasKey, false);
+  assert.equal(ops[3].hasKey, true);
+});

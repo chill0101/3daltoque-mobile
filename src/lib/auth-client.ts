@@ -61,6 +61,22 @@ export function crearClienteAuth(
       const token = await guardarTokenSiExiste(res);
       return { ok: res.ok, status: res.status, token, body: await res.json().catch(() => null) };
     },
+    async solicitarRecuperacion(email: string, redirectTo = "/restablecer") {
+      const res = await fetch(`${normalizada}/api/auth/request-password-reset`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, redirectTo }),
+      });
+      return { ok: res.ok, status: res.status, body: await res.json().catch(() => null) };
+    },
+    async restablecerClave(token: string, newPassword: string) {
+      const res = await fetch(`${normalizada}/api/auth/reset-password`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token, newPassword }),
+      });
+      return { ok: res.ok, status: res.status, body: await res.json().catch(() => null) };
+    },
     async cerrarSesion() {
       const token = await almacen.getItemAsync(TOKEN_KEY);
       if (token) {
