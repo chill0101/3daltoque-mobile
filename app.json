@@ -5,6 +5,13 @@
     "scheme": "altoque3d",
     "version": "0.1.0",
     "orientation": "portrait",
-    "userInterfaceStyle": "automatic"
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "bundleIdentifier": "ar.com.altoque3d.app",
+      "supportsTablet": false
+    },
+    "android": {
+      "package": "ar.com.altoque3d.app"
+    }
   }
 }
