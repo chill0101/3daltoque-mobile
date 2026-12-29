@@ -22,6 +22,15 @@ export type RutaMobile =
   | "MOB-NOT-01"
   | "MOB-MK-01";
 
+const BARRIOS_CABA_RAPIDOS = [
+  { nombre: "Palermo", lat: -34.5885, lon: -58.4305 },
+  { nombre: "Belgrano", lat: -34.5627, lon: -58.4583 },
+  { nombre: "Caballito", lat: -34.6186, lon: -58.4426 },
+  { nombre: "Almagro", lat: -34.6097, lon: -58.4201 },
+  { nombre: "Microcentro", lat: -34.6037, lon: -58.3816 },
+  { nombre: "Villa Crespo", lat: -34.5988, lon: -58.4371 },
+] as const;
+
 interface MakerItem {
   id: string;
   nombre_publico: string;
@@ -44,6 +53,12 @@ interface PrefItem {
   canal: "app" | "correo";
   activo: boolean;
   obligatorio: boolean;
+}
+
+interface ResumenMaker {
+  membresiaEstado: string | null;
+  membresiaActiva: boolean;
+  invitacionesPendientes: number;
 }
 
 export interface ApiClientFn {
@@ -75,16 +90,22 @@ export function PantallaMobile({
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [estadoMsg, setEstadoMsg] = useState<string | null>(null);
+  const [barrio, setBarrio] = useState<(typeof BARRIOS_CABA_RAPIDOS)[number]>(BARRIOS_CABA_RAPIDOS[0]);
   const [makers, setMakers] = useState<MakerItem[]>([]);
   const [pedidos, setPedidos] = useState<PedidoItem[]>([]);
   const [conversaciones, setConversaciones] = useState<ConversacionItem[]>([]);
   const [prefs, setPrefs] = useState<PrefItem[]>([]);
+  const [resumenMaker, setResumenMaker] = useState<ResumenMaker>({
+    membresiaEstado: null,
+    membresiaActiva: false,
+    invitacionesPendientes: 0,
+  });
 
   useEffect(() => {
     let cancelado = false;
     setEstadoMsg(null);
     if (ruta === "MOB-HOME-01") {
-      apiFetch<{ items: MakerItem[] }>("/makers?lat=-34.6037&lon=-58.3816").then((r) => {
+      apiFetch<{ items: MakerItem[] }>(`/makers?lat=${barrio.lat}&lon=${barrio.lon}`).then((r) => {
         if (!cancelado && r.ok && r.data) setMakers(r.data.items);
       });
     } else if (ruta === "MOB-ORD-01") {
@@ -99,11 +120,25 @@ export function PantallaMobile({
       apiFetch<{ items: PrefItem[] }>("/notificaciones/preferencias").then((r) => {
         if (!cancelado && r.ok && r.data) setPrefs(r.data.items);
       });
+    } else if (ruta === "MOB-MK-01" && roles.includes("maker")) {
+      Promise.all([
+        apiFetch<{ estado: string; acceso_comercial: boolean }>("/makers/me/membresia"),
+        apiFetch<{ items: Array<{ estado: string }> }>("/makers/me/invitaciones"),
+      ]).then(([rm, ri]) => {
+        if (cancelado) return;
+        setResumenMaker({
+          membresiaEstado: rm.ok && rm.data ? rm.data.estado : null,
+          membresiaActiva: Boolean(rm.ok && rm.data?.acceso_comercial),
+          invitacionesPendientes: (ri.ok && ri.data?.items ? ri.data.items : []).filter(
+            (i) => i.estado === "pendiente"
+          ).length,
+        });
+      });
     }
     return () => {
       cancelado = true;
     };
-  }, [ruta, contexto, apiFetch]);
+  }, [ruta, contexto, apiFetch, barrio, roles]);
 
   async function manejarLogin() {
     const res = await onLogin(email.trim(), password);
@@ -174,10 +209,21 @@ export function PantallaMobile({
 
       {ruta === "MOB-HOME-01" && (
         <Card title={contexto === "maker" ? "Panel Maker" : "Buscar Makers en CABA"}>
-          <Badge label="Cobertura CABA (1 km)" tone="info" />
-          <Text>Misma API y reglas de negocio que Web (PNF-004).</Text>
+          <Badge label={`Cobertura CABA · ${barrio.nombre} (1 km)`} tone="info" />
+          <Text>Misma API y reglas de negocio que la versión Web.</Text>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+            {BARRIOS_CABA_RAPIDOS.map((b) => (
+              <Button
+                key={b.nombre}
+                testID={`barrio-${b.nombre}`}
+                label={b.nombre}
+                variant={barrio.nombre === b.nombre ? "primary" : "secondary"}
+                onPress={() => setBarrio(b)}
+              />
+            ))}
+          </View>
           {makers.length === 0 ? (
-            <EmptyState title="Sin makers visibles" description="Ampliá el radio o volvé a intentar." />
+            <EmptyState title="Sin makers visibles" description="Probá otro barrio o volvé a intentar." />
           ) : (
             makers.map((m) => (
               <Text key={m.id}>
@@ -227,7 +273,7 @@ export function PantallaMobile({
           {conversaciones.length === 0 ? (
             <EmptyState
               title="Chat vinculado al pedido"
-              description="Los mensajes se sincronizan por polling cada 10s y pasan a solo lectura al cerrar."
+              description="Los mensajes se sincronizan cada 10s y pasan a solo lectura al cerrar."
             />
           ) : (
             conversaciones.map((c) => <Text key={c.id}>Pedido {c.pedido_id.slice(0, 8)}</Text>)
@@ -255,8 +301,21 @@ export function PantallaMobile({
 
       {ruta === "MOB-MK-01" && (
         <Card title="Espacio Maker">
-          <Badge label="Habilitación, membresía y catálogo" tone="success" />
-          <Text>Gestioná tu perfil operativo, cola, portfolio, productos y abono.</Text>
+          {roles.includes("maker") ? (
+            <>
+              <Badge
+                label={`Membresía: ${resumenMaker.membresiaEstado || "Sin iniciar"}`}
+                tone={resumenMaker.membresiaActiva ? "success" : "warning"}
+              />
+              <Text>Invitaciones pendientes: {resumenMaker.invitacionesPendientes}</Text>
+              <Text>Gestioná tu perfil operativo, cola, portfolio, productos y abono.</Text>
+            </>
+          ) : (
+            <>
+              <Badge label="Habilitación, membresía y catálogo" tone="info" />
+              <Text>Activá tu perfil maker desde la web para recibir solicitudes cercanas en CABA.</Text>
+            </>
+          )}
         </Card>
       )}
     </ScrollView>
