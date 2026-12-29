@@ -46,6 +46,25 @@ interface PedidoItem {
 interface ConversacionItem {
   id: string;
   pedido_id: string;
+  estado?: string;
+}
+
+interface MensajeItem {
+  id: string;
+  texto: string | null;
+  creado_en: string;
+}
+
+const ETIQUETAS_ESTADO_MOB: Record<string, string> = {
+  confirmado: "Confirmado",
+  en_produccion: "En producción",
+  en_revision: "En revisión",
+  completado: "Completado",
+  cancelado: "Cancelado",
+};
+
+function labelEstado(estado: string): string {
+  return ETIQUETAS_ESTADO_MOB[estado] || estado.replaceAll("_", " ");
 }
 
 interface PrefItem {
@@ -94,6 +113,9 @@ export function PantallaMobile({
   const [makers, setMakers] = useState<MakerItem[]>([]);
   const [pedidos, setPedidos] = useState<PedidoItem[]>([]);
   const [conversaciones, setConversaciones] = useState<ConversacionItem[]>([]);
+  const [convActivaId, setConvActivaId] = useState<string | null>(null);
+  const [mensajes, setMensajes] = useState<MensajeItem[]>([]);
+  const [nuevoMensaje, setNuevoMensaje] = useState("");
   const [prefs, setPrefs] = useState<PrefItem[]>([]);
   const [resumenMaker, setResumenMaker] = useState<ResumenMaker>({
     membresiaEstado: null,
@@ -114,7 +136,12 @@ export function PantallaMobile({
       });
     } else if (ruta === "MOB-CHAT-01") {
       apiFetch<{ items: ConversacionItem[] }>(`/conversaciones?rol=${contexto}`).then((r) => {
-        if (!cancelado && r.ok && r.data) setConversaciones(r.data.items);
+        if (!cancelado && r.ok && r.data) {
+          setConversaciones(r.data.items);
+          setConvActivaId((prev) =>
+            prev && r.data!.items.some((c) => c.id === prev) ? prev : r.data!.items[0]?.id ?? null
+          );
+        }
       });
     } else if (ruta === "MOB-NOT-01") {
       apiFetch<{ items: PrefItem[] }>("/notificaciones/preferencias").then((r) => {
@@ -139,6 +166,36 @@ export function PantallaMobile({
       cancelado = true;
     };
   }, [ruta, contexto, apiFetch, barrio, roles]);
+
+  useEffect(() => {
+    let cancelado = false;
+    if (ruta === "MOB-CHAT-01" && convActivaId) {
+      apiFetch<{ items: MensajeItem[] }>(`/conversaciones/${convActivaId}/mensajes`).then((r) => {
+        if (!cancelado && r.ok && r.data) setMensajes(r.data.items);
+      });
+    } else {
+      setMensajes([]);
+    }
+    return () => {
+      cancelado = true;
+    };
+  }, [ruta, convActivaId, apiFetch]);
+
+  async function enviarMensajeChat() {
+    if (!convActivaId || !nuevoMensaje.trim()) return;
+    const r = await apiFetch(`/conversaciones/${convActivaId}/mensajes`, {
+      method: "POST",
+      idempotencyKey: `${Date.now()}-${Math.random()}`,
+      body: JSON.stringify({ texto: nuevoMensaje.trim(), archivo_ids: [] }),
+    });
+    if (r.ok) {
+      setNuevoMensaje("");
+      const lm = await apiFetch<{ items: MensajeItem[] }>(`/conversaciones/${convActivaId}/mensajes`);
+      if (lm.ok && lm.data) setMensajes(lm.data.items);
+    } else {
+      setEstadoMsg(r.error?.message || "No se pudo enviar el mensaje.");
+    }
+  }
 
   async function manejarLogin() {
     const res = await onLogin(email.trim(), password);
@@ -261,7 +318,7 @@ export function PantallaMobile({
           ) : (
             pedidos.map((p) => (
               <Text key={p.id}>
-                Pedido {p.id.slice(0, 8)} · {p.estado} · {p.condiciones?.total || "-"} {p.condiciones?.moneda || ""}
+                Pedido {p.id.slice(0, 8)} · {labelEstado(p.estado)} · {p.condiciones?.total || "-"} {p.condiciones?.moneda || ""}
               </Text>
             ))
           )}
@@ -276,7 +333,37 @@ export function PantallaMobile({
               description="Los mensajes se sincronizan cada 10s y pasan a solo lectura al cerrar."
             />
           ) : (
-            conversaciones.map((c) => <Text key={c.id}>Pedido {c.pedido_id.slice(0, 8)}</Text>)
+            <View style={{ gap: 10 }}>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                {conversaciones.map((c) => (
+                  <Button
+                    key={c.id}
+                    label={`Pedido ${c.pedido_id.slice(0, 8)}`}
+                    variant={convActivaId === c.id ? "primary" : "secondary"}
+                    onPress={() => setConvActivaId(c.id)}
+                  />
+                ))}
+              </View>
+              {mensajes.map((m) => (
+                <Text key={m.id}>{m.texto || "(Adjunto)"}</Text>
+              ))}
+              {convActivaId &&
+                conversaciones.find((c) => c.id === convActivaId)?.estado !== "solo_lectura" && (
+                  <View style={{ gap: 8 }}>
+                    <TextField
+                      testID="mob-chat-input"
+                      label="Mensaje"
+                      value={nuevoMensaje}
+                      onChangeText={setNuevoMensaje}
+                    />
+                    <Button
+                      testID="mob-chat-send"
+                      label="Enviar mensaje"
+                      onPress={() => void enviarMensajeChat()}
+                    />
+                  </View>
+                )}
+            </View>
           )}
         </Card>
       )}
